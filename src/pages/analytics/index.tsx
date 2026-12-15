@@ -13,6 +13,9 @@ import {
 } from "lucide-react";
 import {
   initialFilters,
+  leads,
+  cases,
+  type Filters,
   analyticsHelp,
   dateLabel,
   periodLabel,
@@ -27,6 +30,7 @@ import {
   type Service,
   type Tab,
 } from "../../entities/analytics";
+import { useCommentScreen } from "../../features/commenting";
 import { AnalyticsFilters } from "../../features/analytics-filters";
 import { FinanceAccess } from "../../features/finance-access";
 import { ServiceAdjustment } from "../../features/service-adjustment";
@@ -138,9 +142,92 @@ export function AnalyticsPage() {
   useLayoutEffect(() => {
     if (showingList) window.scrollTo({ top: 0, behavior: "instant" });
   }, [showingList]);
+  useCommentScreen(
+    {
+      screenId: `analytics:${tab}:${detail?.kind ?? "overview"}`,
+      values: {
+        tab,
+        role,
+        currency,
+        ...filters,
+        detailKind: detail?.kind ?? "",
+        detailId:
+          detail?.kind === "service"
+            ? String(detail.id)
+            : detail?.kind === "case"
+              ? detail.row.caseId
+              : "",
+        listKind: list?.kind ?? "",
+        listTitle: list?.title ?? "",
+        listScope: list?.kind === "cases" ? (list.scope ?? "") : "",
+        listIds: list ? JSON.stringify(list.rows.map((row) => row.id)) : "",
+      },
+    },
+    (values) => {
+      const nextTab = tabs.some(([id]) => id === values.tab)
+        ? (values.tab as Tab)
+        : "operational";
+      const nextRole = ["Хирург", "Менеджер", "Ассистент"].includes(values.role)
+        ? (values.role as Role)
+        : "Хирург";
+      if (role !== nextRole) setUnlocked(false);
+      setRole(nextRole);
+      setTab(nextTab);
+      setFinanceReturn(false);
+      if (["RUB", "AED", "USD", "EUR"].includes(values.currency))
+        setCurrency(values.currency as Currency);
+      const nextFilters = Object.fromEntries(
+        Object.keys(initialFilters).map((key) => [
+          key,
+          values[key] ?? initialFilters[key as keyof Filters],
+        ]),
+      ) as unknown as Filters;
+      if (validRange(nextFilters)) setFilters(nextFilters);
+      let ids: unknown[] = [];
+      try {
+        const parsed = JSON.parse(values.listIds || "[]");
+        if (Array.isArray(parsed)) ids = parsed;
+      } catch {
+        /* Missing list context stays on the report. */
+      }
+      let restoredList: Detail | null = null;
+      if (values.listKind === "leads")
+        restoredList = {
+          kind: "leads",
+          title: values.listTitle,
+          rows: leads.filter((row) => ids.includes(row.id)),
+        };
+      if (values.listKind === "cases")
+        restoredList = {
+          kind: "cases",
+          title: values.listTitle,
+          scope: values.listScope || undefined,
+          rows: cases.filter((row) => ids.includes(row.id)),
+        };
+      previousList.current = null;
+      if (values.detailKind === "leads" || values.detailKind === "cases")
+        setDetail(restoredList);
+      else if (values.detailKind === "case") {
+        const row = cases.find((item) => item.caseId === values.detailId);
+        previousList.current = restoredList;
+        setDetail(row ? { kind: "case", row } : null);
+      } else if (values.detailKind === "service") {
+        const id = Number(values.detailId);
+        setDetail(
+          services.some((item) => item.id === id)
+            ? { kind: "service", id }
+            : null,
+        );
+      } else setDetail(null);
+    },
+  );
   return (
     <>
-      <header className="page-header">
+      <header
+        className="page-header"
+        data-comment-anchor="analytics-header"
+        data-comment-label="Заголовок аналитики"
+      >
         <div className="page-title">
           <span className="title-icon">
             <ChartNoAxesCombined size={22} />
@@ -191,7 +278,11 @@ export function AnalyticsPage() {
         <>
           {!list && (
             <>
-              <nav className="tab-nav" aria-label="Разделы аналитики">
+              <nav
+                data-comment-anchor="analytics-tabs"
+                className="tab-nav"
+                aria-label="Разделы аналитики"
+              >
                 {tabs
                   .filter(([id]) => role === "Хирург" || id === "operational")
                   .map(([id, title]) => (
@@ -252,6 +343,7 @@ export function AnalyticsPage() {
               >
                 {list.kind === "leads" ? (
                   <Table
+                    rowKeys={list.rows.map((x) => x.id)}
                     searchValues={list.rows.map(
                       (x) => `${x.name} ${x.patientId}`,
                     )}
@@ -293,6 +385,7 @@ export function AnalyticsPage() {
                   />
                 ) : (
                   <Table
+                    rowKeys={list.rows.map((x) => x.id)}
                     searchValues={list.rows.map(
                       (x) => `${x.patient} ${x.patientId}`,
                     )}

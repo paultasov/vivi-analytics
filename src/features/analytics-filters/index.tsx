@@ -67,7 +67,11 @@ export function AnalyticsFilters({
     if (period) onChange({ ...value, from: period.from, to: period.to });
   };
   return (
-    <section className="filters" aria-label="Фильтры аналитики">
+    <section
+      data-comment-anchor="analytics-filters"
+      className="filters"
+      aria-label="Фильтры аналитики"
+    >
       <div className="filter-heading">
         <SlidersHorizontal size={15} />
         <span>Параметры отчёта</span>
@@ -82,7 +86,7 @@ export function AnalyticsFilters({
         </button>
       </div>
       <div className="filter-grid">
-        <label>
+        <label data-comment-anchor="filter:period">
           Период
           <Select
             label="Период"
@@ -123,7 +127,7 @@ export function AnalyticsFilters({
             ["manager", "Менеджер", ["Мария", "Анна"]],
           ] as [keyof Filters, string, string[]][]
         ).map(([key, title, options]) => (
-          <label key={key}>
+          <label key={key} data-comment-anchor={`filter:${key}`}>
             {title}
             <Select
               label={title}
@@ -136,7 +140,7 @@ export function AnalyticsFilters({
             />
           </label>
         ))}
-        <label>
+        <label data-comment-anchor="filter:direction">
           Направление
           <Select
             label="Направление"
@@ -158,7 +162,7 @@ export function AnalyticsFilters({
             ]}
           />
         </label>
-        <label>
+        <label data-comment-anchor="filter:operation-type">
           Тип операции
           <Select
             label="Тип операции"

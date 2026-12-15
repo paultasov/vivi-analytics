@@ -1,3 +1,4 @@
+import { useViewState } from "../../shared/lib/view-state";
 import { Settings, ChevronLeft } from "lucide-react";
 import { KitNavigationIcon } from "../../shared/ui";
 import { useState, type ReactNode } from "react";
@@ -14,6 +15,9 @@ const nav = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(true);
+  useViewState("app-shell:sidebar", { collapsed: String(collapsed) }, (state) =>
+    setCollapsed(state.collapsed !== "false"),
+  );
   return (
     <div className={`app-shell${collapsed ? " sidebar-collapsed" : ""}`}>
       <button
@@ -25,6 +29,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       />
       <aside
         className="sidebar"
+        data-comment-anchor="app-sidebar"
+        data-comment-label="Главное меню"
         aria-label="Главное меню"
         onKeyDown={(event) => {
           if (event.key === "Escape") {
@@ -80,7 +86,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </aside>
-      <main id="analytics">{children}</main>
+      <main
+        tabIndex={-1}
+        id="analytics"
+        data-comment-anchor="analytics-page"
+        data-comment-label="Аналитика"
+      >
+        {children}
+      </main>
     </div>
   );
 }

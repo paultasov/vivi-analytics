@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useViewState } from "../../shared/lib/view-state";
 import { ArrowUpRight } from "lucide-react";
 import {
   Bars,
@@ -151,6 +152,13 @@ export function AnalyticsDashboard(p: Props) {
           : "day";
   const setGroup = (next: Group) =>
     setSelection({ key: rangeKey, group: next });
+  useViewState("dashboard:group", { group, rangeKey }, (state) => {
+    if (
+      state.rangeKey === rangeKey &&
+      ["day", "week", "month"].includes(state.group)
+    )
+      setGroup(state.group as Group);
+  });
   if (!validRange(p.filters)) return null;
   const scope = [
     p.filters.clinic,
@@ -352,6 +360,9 @@ function Operational(p: Props & GroupProps) {
 function Quality(p: Props & GroupProps) {
   const [mode, setMode] = useState<"period" | "all">("period");
   const report = useReportScope()!;
+  useViewState("quality:mode", { mode }, (state) =>
+    setMode(state.mode === "all" ? "all" : "period"),
+  );
   const data = filterCases(cases, p.filters, mode === "all");
   const lists = [
     data.filter((x) => x.dissatisfied && !x.dissatisfactionResolved),
@@ -495,6 +506,16 @@ function Finance(p: Props & GroupProps) {
   const [view, setView] = useState("all"),
     [section, setSection] = useState("overview"),
     [compare, setCompare] = useState(false);
+  useViewState(
+    "finance:controls",
+    { view, section, compare: String(compare) },
+    (state) => {
+      if (["all", "operation", "consult", "assist"].includes(state.view))
+        setView(state.view);
+      setSection(state.section === "assist" ? "assist" : "overview");
+      setCompare(state.compare === "true");
+    },
+  );
   const all = filterData(p.services, p.filters),
     d = all.filter((x) =>
       section === "assist"
@@ -809,6 +830,7 @@ function Finance(p: Props & GroupProps) {
             Выручка: analyticsHelp.revenue,
             Прибыль: analyticsHelp.profit,
           }}
+          rowKeys={d.map((x) => x.id)}
           searchValues={d.map((x) => `${x.patient} ${x.patientId}`)}
           rows={d.map((x) => [
             dateLabel(x.date),
@@ -852,6 +874,9 @@ function Finance(p: Props & GroupProps) {
 }
 function Marketing(p: Props & GroupProps) {
   const [source, setSource] = useState("");
+  useViewState("marketing:source", { source }, (state) =>
+    setSource(channels.includes(state.source) ? state.source : ""),
+  );
   const report = useReportScope()!;
   const referrals = source === "Рекомендации";
   const all = filterData(leads, p.filters),

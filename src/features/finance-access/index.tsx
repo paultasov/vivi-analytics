@@ -6,7 +6,11 @@ export function FinanceAccess({ onUnlock }: { onUnlock: () => void }) {
   const [pin, setPin] = useState(""),
     [error, setError] = useState("");
   return (
-    <section className="card lock">
+    <section
+      className="card lock"
+      data-comment-anchor="finance-access"
+      data-comment-label="Доступ к финансовой аналитике"
+    >
       <div className="lock-icon">
         <LockKeyhole size={26} />
       </div>

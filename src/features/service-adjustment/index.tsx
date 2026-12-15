@@ -111,7 +111,12 @@ export function ServiceAdjustment({
           расходы, не часы и не проценты.
         </p>
         {categories.map((c, i) => (
-          <div className="adjustment-field" key={c}>
+          <div
+            className="adjustment-field"
+            data-comment-anchor={`expense:${i}`}
+            data-comment-label={c}
+            key={c}
+          >
             <div className="field-label">
               <label htmlFor={`${formId}-cost-${i}`}>
                 {c}, {service.cur}
@@ -151,7 +156,11 @@ export function ServiceAdjustment({
           </button>
         )}
 
-        <label className="required-field">
+        <label
+          className="required-field"
+          data-comment-anchor="adjustment-reason"
+          data-comment-label="Причина корректировки"
+        >
           <span className="required-field-label">
             Причина корректировки{" "}
             <span className="required-star" aria-hidden="true">

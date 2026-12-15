@@ -1,8 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { X, ArrowUpRight } from "lucide-react";
 import { InfoTooltip } from "./info-tooltip";
 import { ReportCaption, useReportScope } from "./report-context";
 import { SearchInput } from "./search-input";
+import {
+  SurfaceScope,
+  ReviewLayerContext,
+  useViewState,
+} from "../lib/view-state";
 export { InfoTooltip } from "./info-tooltip";
 export function Card({
   title,
@@ -20,20 +25,27 @@ export function Card({
   help?: string;
 }) {
   return (
-    <section className="card" data-anchor={id}>
-      <div className="section-heading">
-        <div>
-          <div className="heading-with-info">
-            <h2>{title}</h2>
-            {help && <InfoTooltip label={title} text={help} />}
+    <SurfaceScope.Provider value={id ?? `card:${title}`}>
+      <section
+        className="card"
+        data-anchor={id ?? `card:${title}`}
+        data-comment-anchor={id ?? `card:${title}`}
+        data-comment-label={title}
+      >
+        <div className="section-heading">
+          <div>
+            <div className="heading-with-info">
+              <h2>{title}</h2>
+              {help && <InfoTooltip label={title} text={help} />}
+            </div>
+            {note && <p className="muted small">{note}</p>}
+            <ReportCaption />
           </div>
-          {note && <p className="muted small">{note}</p>}
-          <ReportCaption />
+          {action}
         </div>
-        {action}
-      </div>
-      {children}
-    </section>
+        {children}
+      </section>
+    </SurfaceScope.Provider>
   );
 }
 export function Metric({
@@ -67,7 +79,11 @@ export function Metric({
     </>
   );
   return (
-    <div className={`metric${onClick ? " metric-clickable" : ""}`}>
+    <div
+      className={`metric${onClick ? " metric-clickable" : ""}`}
+      data-comment-anchor={`metric:${label}`}
+      data-comment-label={label}
+    >
       <div className="metric-label">
         <span className="muted small">{label}</span>
         {help && <InfoTooltip label={label} text={help} />}
@@ -86,12 +102,14 @@ export function Table({
   headers,
   rows,
   searchValues,
+  rowKeys,
   searchLabel,
   headerHelp = {},
 }: {
   headers: string[];
   rows: ReactNode[][];
   searchValues?: string[];
+  rowKeys?: (string | number)[];
   searchLabel?: string;
   headerHelp?: Record<string, string>;
 }) {
@@ -99,18 +117,31 @@ export function Table({
   const [query, setQuery] = useState("");
   const [jump, setJump] = useState("1");
   const pageSize = 20;
+  const scope = useContext(SurfaceScope);
+  const pendingPage = useRef<number | null>(null);
   const dataKey = searchValues?.join("|") ?? String(rows.length);
   useEffect(() => {
-    setPage(0);
-    setJump("1");
+    const nextPage = pendingPage.current ?? 0;
+    pendingPage.current = null;
+    setPage(nextPage);
+    setJump(String(nextPage + 1));
   }, [dataKey, query]);
+  useViewState(`${scope}:table`, { query, page: String(page) }, (state) => {
+    const next = Math.max(0, Number.parseInt(state.page, 10) || 0);
+    if (state.query !== query) pendingPage.current = next;
+    setQuery(state.query ?? "");
+    setPage(next);
+    setJump(String(next + 1));
+  });
   const normalized = query.trim().toLocaleLowerCase("ru-RU");
   const filtered =
     searchValues && normalized
-      ? rows.filter((_, i) =>
-          searchValues[i]?.toLocaleLowerCase("ru-RU").includes(normalized),
-        )
-      : rows;
+      ? rows
+          .map((cells, i) => ({ cells, key: rowKeys?.[i] }))
+          .filter((_, i) =>
+            searchValues[i]?.toLocaleLowerCase("ru-RU").includes(normalized),
+          )
+      : rows.map((cells, i) => ({ cells, key: rowKeys?.[i] }));
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pages - 1);
   const visibleRows = filtered.slice(
@@ -136,7 +167,11 @@ export function Table({
           <thead>
             <tr>
               {headers.map((header, i) => (
-                <th key={i}>
+                <th
+                  key={i}
+                  data-comment-anchor={header ? `column:${header}` : undefined}
+                  data-comment-label={header}
+                >
                   <span className="table-heading-label">
                     {header}
                     {headerHelp[header] && (
@@ -150,9 +185,24 @@ export function Table({
           <tbody>
             {filtered.length ? (
               visibleRows.map((row, i) => (
-                <tr key={i}>
-                  {row.map((value, j) => (
-                    <td key={j}>{value}</td>
+                <tr
+                  key={row.key ?? i}
+                  data-comment-anchor={
+                    row.key !== undefined ? `row:${row.key}` : undefined
+                  }
+                >
+                  {row.cells.map((value, j) => (
+                    <td
+                      key={j}
+                      data-comment-anchor={
+                        row.key !== undefined
+                          ? `cell:${row.key}:${j}`
+                          : undefined
+                      }
+                      data-comment-label={headers[j]}
+                    >
+                      {value}
+                    </td>
                   ))}
                 </tr>
               ))
@@ -230,14 +280,18 @@ export function Drawer({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const reviewLayer = useContext(ReviewLayerContext);
+  const reviewLayerRef = useRef(reviewLayer);
+  reviewLayerRef.current = reviewLayer;
   useEffect(() => {
     const active = document.activeElement as HTMLElement;
     const old = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     ref.current?.focus();
     const handler = (e: KeyboardEvent) => {
+      if ((e.target as Element)?.closest?.("[data-comment-ui]")) return;
       if (e.key === "Escape") onClose();
-      if (e.key === "Tab") {
+      if (e.key === "Tab" && !reviewLayerRef.current) {
         const nodes = ref.current?.querySelectorAll<HTMLElement>(
           'button,input,select,textarea,[tabindex="0"]',
         );
@@ -270,7 +324,9 @@ export function Drawer({
         className="drawer"
         ref={ref}
         role="dialog"
-        aria-modal="true"
+        aria-modal={!reviewLayer}
+        data-comment-anchor={`drawer:${title}`}
+        data-comment-label={title}
         aria-label={title}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}

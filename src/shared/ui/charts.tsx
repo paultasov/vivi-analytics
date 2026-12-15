@@ -1,4 +1,5 @@
 import {
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { InfoTooltip } from "./info-tooltip";
 import "./charts.css";
+import { SurfaceScope, useViewState } from "../lib/view-state";
 
 const color = (index: number) => `var(--chart-${(index % 10) + 1})`;
 const number = (value: number) => value.toLocaleString("ru-RU");
@@ -71,6 +73,10 @@ export function Bars({
   itemHelp?: Record<string, string>;
 }) {
   const [view, setView] = useState("bars");
+  const scope = useContext(SurfaceScope);
+  useViewState(`${scope}:distribution`, { view }, (state) =>
+    setView(state.view === "pie" ? "pie" : "bars"),
+  );
   const total = items.reduce((sum, [, value]) => sum + value, 0);
   const max = Math.max(1, ...items.map(([, value]) => value));
   let offset = 0;
@@ -80,7 +86,12 @@ export function Bars({
       {view === "bars" ? (
         <div className="bars">
           {items.map(([name, value], i) => (
-            <div className="bar-row" key={name}>
+            <div
+              className="bar-row"
+              key={name}
+              data-comment-anchor={`bar:${name}`}
+              data-comment-label={name}
+            >
               <span>
                 {name}
                 {itemHelp[name] && (
@@ -195,6 +206,25 @@ export function Chart({
     setWindow({ key, start: from, end: to });
     setActive(null);
   };
+  const scope = useContext(SurfaceScope);
+  useViewState(
+    `${scope}:chart`,
+    { view, start: String(start), end: String(end), key },
+    (state) => {
+      setView(state.view === "columns" ? "columns" : "line");
+      if (state.key === key) {
+        const savedStart = Math.max(
+          0,
+          Math.min(labels.length - 1, Number.parseInt(state.start, 10) || 0),
+        );
+        const savedEnd = Math.max(
+          savedStart,
+          Math.min(labels.length - 1, Number.parseInt(state.end, 10) || 0),
+        );
+        setRange(savedStart, savedEnd);
+      }
+    },
+  );
   const visible = labels.slice(start, end + 1);
   const count = visible.length;
   const root = useRef<HTMLDivElement>(null);
@@ -321,6 +351,8 @@ export function Chart({
           <svg
             ref={svg}
             className="chart"
+            data-comment-anchor="chart"
+            data-comment-label="График"
             viewBox={`0 0 ${width} 245`}
             role="img"
             tabIndex={0}
