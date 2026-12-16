@@ -195,6 +195,7 @@
   gap: 10px;
 }
 .review-panel button.review-comment-row {
+  display: block;
   padding: 14px;
   text-align: left;
   width: 100%;
@@ -287,6 +288,7 @@
   background: var(--bg);
   color: var(--muted);
   text-align: left;
+  justify-content: flex-start;
 }
 .review-location > svg {
   flex-shrink: 0;
@@ -437,8 +439,11 @@
   padding: 0;
   text-decoration: underline;
 }
+#root {
+  position: relative;
+}
 .review-pins {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 112;
   pointer-events: none;
@@ -460,6 +465,9 @@
   font: 600 12px/18px var(--font-family);
   box-shadow: 0 2px 8px rgb(41 37 34 / 0.18);
 }
+.comment-placement .review-pins .review-pin {
+  pointer-events: none;
+}
 .review-pins .review-pin.draft {
   background: var(--ink);
 }
@@ -472,9 +480,10 @@
   position: fixed;
   z-index: 105;
   pointer-events: none;
-  border: 1px solid var(--info);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--info) 4%, transparent);
+  background: color-mix(in srgb, var(--accent) 3%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 7%, transparent);
 }
 .review-placement-hint {
   position: fixed;
@@ -520,7 +529,7 @@
 @keyframes review-flash {
   0%,
   35% {
-    outline: 2px solid var(--info);
+    outline: 1px solid color-mix(in srgb, var(--accent) 65%, transparent);
     outline-offset: 4px;
   }
   100% {
@@ -573,7 +582,7 @@
 @media (prefers-reduced-motion: reduce) {
   .review-anchor-flash {
     animation: none;
-    outline: 2px solid var(--info);
+    outline: 1px solid color-mix(in srgb, var(--accent) 65%, transparent);
   }
 }
 .app-shell main:focus {
@@ -659,4 +668,21 @@
 .review-import-name {
   overflow-wrap: anywhere;
   color: var(--muted);
+}
+
+.review-toolbar > button.review-count {
+  padding: 8px 4px;
+}
+.review-panel .review-editor label {
+  display: grid;
+  gap: 8px;
+}
+.review-panel button.review-comment-row {
+  white-space: normal;
+}
+.review-row-heading {
+  flex-wrap: wrap;
+}
+.review-row-heading > time {
+  white-space: nowrap;
 }

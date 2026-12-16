@@ -13,6 +13,15 @@ async function place(page: Page, target: Locator, text: string) {
   await panel(page)
     .getByRole("button", { name: "Сохранить комментарий", exact: true })
     .click();
+  await expect(panel(page)).toBeHidden();
+  await page
+    .getByRole("button", { name: "Комментарии к макету", exact: true })
+    .click();
+  await panel(page)
+    .locator(".review-comment-row")
+    .filter({ hasText: text })
+    .first()
+    .click();
   await expect(panel(page).locator(".review-message-text").first()).toHaveText(
     text,
   );
@@ -136,10 +145,13 @@ test("comments return to the saved screen, filters and chart window, and pins fo
     const element = await chart.locator("svg.chart").boundingBox();
     const pin = await page
       .getByRole("button", { name: "Открыть комментарий 1", exact: true })
-      .evaluate((el) => ({
-        x: parseFloat((el as HTMLElement).style.left),
-        y: parseFloat((el as HTMLElement).style.top),
-      }));
+      .evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return {
+          x: rect.left + rect.width * 0.15,
+          y: rect.top + rect.height * 0.9,
+        };
+      });
     expect(
       Math.abs(pin.x - (element!.x + element!.width * stored.x)),
     ).toBeLessThan(2);
@@ -343,6 +355,14 @@ test("keyboard placement and submit work without activating the underlying contr
   await panel(page)
     .getByLabel("Текст нового комментария")
     .press("Control+Enter");
+  await expect(panel(page)).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Комментарии к макету", exact: true }),
+  ).toBeFocused();
+  await page
+    .getByRole("button", { name: "Комментарии к макету", exact: true })
+    .click();
+  await panel(page).locator(".review-comment-row").click();
   await expect(panel(page).locator(".review-message-text")).toHaveText(
     "Комментарий с клавиатуры",
   );
@@ -573,25 +593,268 @@ test("a comment in the profile menu reopens that menu and keeps its anchor", asy
   ).toBeVisible();
 });
 
-test("closing the comments panel keeps a draft on the same analytics tab", async ({ page }) => {
+test("closing the comments panel keeps a draft on the same analytics tab", async ({
+  page,
+}) => {
   await page.goto("");
   const teamTab = page
     .getByRole("navigation", { name: "Разделы аналитики" })
     .getByRole("button", { name: "Команда", exact: true });
   await teamTab.click();
   const before = await teamTab.boundingBox();
-  await page.getByRole("button", { name: "Оставить комментарий", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Оставить комментарий", exact: true })
+    .click();
   await teamTab.click();
   await expect(panel(page)).toBeVisible();
   expect(await teamTab.boundingBox()).toEqual(before);
-  const pin = page.getByRole("button", { name: "Место нового комментария", exact: true });
-  const coordinates = () => pin.evaluate((element) => {
-    const { left, top } = (element as HTMLElement).style;
-    return { left, top };
+  const pin = page.getByRole("button", {
+    name: "Место нового комментария",
+    exact: true,
   });
+  const coordinates = () =>
+    pin.evaluate((element) => {
+      const { left, top } = (element as HTMLElement).style;
+      return { left, top };
+    });
   const opened = await coordinates();
   await closePanel(page);
   await expect(pin).toBeVisible();
   expect(await coordinates()).toEqual(opened);
   expect(await teamTab.boundingBox()).toEqual(before);
+});
+
+test("comment count toggles pins independently, cards stack vertically and editor closes", async ({
+  page,
+}) => {
+  await page.goto("");
+  await page
+    .getByRole("button", { name: "Оставить комментарий", exact: true })
+    .click();
+  await page.locator('[data-anchor="operational-funnel"] h2').click();
+  await panel(page)
+    .getByLabel("Текст нового комментария")
+    .fill("Проверка расположения комментария");
+  await panel(page)
+    .getByRole("button", { name: "Сохранить комментарий", exact: true })
+    .click();
+  await expect(panel(page)).toBeHidden();
+  const toggle = page.getByRole("button", {
+    name: "Показать метки комментариев",
+    exact: true,
+  });
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("button", { name: "Открыть комментарий 1", exact: true }),
+  ).toBeVisible();
+  await toggle.click();
+  await expect(page.locator(".review-pin")).toHaveCount(0);
+  await expect(panel(page)).toBeHidden();
+  await toggle.click();
+  await expect(
+    page.getByRole("button", { name: "Открыть комментарий 1", exact: true }),
+  ).toBeVisible();
+  await expect(panel(page)).toBeHidden();
+  await page
+    .getByRole("button", { name: "Комментарии к макету", exact: true })
+    .click();
+  const row = panel(page).locator(".review-comment-row");
+  const heading = await row.locator(".review-row-heading").boundingBox();
+  const text = await row.locator("p").boundingBox();
+  const location = await row.locator(".review-row-location").boundingBox();
+  expect(text!.y).toBeGreaterThanOrEqual(heading!.y + heading!.height);
+  expect(location!.y).toBeGreaterThanOrEqual(text!.y + text!.height);
+});
+
+test("all filter anchors separate their titles and values", async ({
+  page,
+}) => {
+  await page.goto("");
+  for (const [id, title] of [
+    ["period", "Период"],
+    ["from", "С даты"],
+    ["to", "По дату"],
+    ["clinic", "Клиника"],
+    ["city", "Город"],
+    ["manager", "Менеджер"],
+    ["direction", "Направление"],
+    ["operation-type", "Тип операции"],
+  ]) {
+    await page
+      .getByRole("button", { name: "Оставить комментарий", exact: true })
+      .click();
+    await page.locator(`[data-comment-anchor="filter:${id}"]`).click();
+    const label = panel(page).locator(".review-new-comment .review-location");
+    await expect(label).toContainText(`${title} · `);
+    await panel(page)
+      .getByRole("button", { name: "Отменить новый комментарий", exact: true })
+      .click();
+    await closePanel(page);
+  }
+});
+
+test("nested anchor text keeps word boundaries and omits hidden content", async ({
+  page,
+}) => {
+  await page.goto("");
+  await page.evaluate(() => {
+    const target = document.createElement("div");
+    target.dataset.commentAnchor = "nested-label-regression";
+    target.innerHTML =
+      '<div><span>Название</span><strong>Значение</strong><span hidden>Скрыто</span><svg aria-hidden="true"><title>Иконка</title></svg></div>';
+    document.querySelector("main")!.prepend(target);
+  });
+  await page
+    .getByRole("button", { name: "Оставить комментарий", exact: true })
+    .click();
+  await page.locator('[data-comment-anchor="nested-label-regression"]').click();
+  await expect(
+    panel(page).locator(".review-new-comment .review-location"),
+  ).toHaveText("Название Значение");
+});
+
+test("page pins stay attached during scroll in the same frame", async ({
+  page,
+}) => {
+  await page.goto("");
+  const chart = page.locator('[data-anchor="operational-trend"] svg.chart');
+  await place(page, chart, "Проверить привязку при прокрутке");
+  await closePanel(page);
+  await chart.scrollIntoViewIfNeeded();
+  await expect(
+    page.getByRole("button", { name: "Открыть комментарий 1", exact: true }),
+  ).toBeVisible();
+  const errors = await page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem("vivi-review-comments-v2")!)
+      .store.comments[0].anchor;
+    const target = document.querySelector(
+      '[data-anchor="operational-trend"] svg.chart',
+    )!;
+    const pin = document.querySelector<HTMLElement>(".review-pin.saved")!;
+    const initialScroll = scrollY;
+    const errors: number[] = [];
+    for (const delta of [30, 65, 110, 40, 0]) {
+      window.scrollTo(0, initialScroll + delta);
+      const rect = target.getBoundingClientRect();
+      const marker = pin.getBoundingClientRect();
+      errors.push(
+        Math.abs(
+          marker.top +
+            marker.height * 0.9 -
+            (rect.top + rect.height * stored.y),
+        ),
+      );
+    }
+    return errors;
+  });
+  expect(Math.max(...errors)).toBeLessThan(1);
+});
+
+test("pins follow every frame of sidebar expansion and collapse", async ({
+  page,
+}) => {
+  await page.goto("");
+  await place(
+    page,
+    page.locator('[data-anchor="operational-funnel"] h2'),
+    "Привязка при изменении панели",
+  );
+  await closePanel(page);
+  for (const title of [
+    "Развернуть меню",
+    "Свернуть меню",
+    "Развернуть меню",
+    "Свернуть меню",
+  ]) {
+    await page.getByRole("button", { name: title, exact: true }).click();
+    const samples = await page.evaluate(async () => {
+      const anchor = JSON.parse(
+        localStorage.getItem("vivi-review-comments-v2")!,
+      ).store.comments[0].anchor;
+      const target = document.querySelector(
+        `[data-anchor="${anchor.elementId}"]`,
+      )!;
+      const samples: { missing: boolean; error: number }[] = [];
+      const started = performance.now();
+      while (performance.now() - started < 420) {
+        await new Promise(requestAnimationFrame);
+        const pin = document.querySelector<HTMLElement>(".review-pin.saved");
+        if (!pin) {
+          samples.push({ missing: true, error: 0 });
+          continue;
+        }
+        const marker = pin.getBoundingClientRect();
+        const rect = target.getBoundingClientRect();
+        samples.push({
+          missing: false,
+          error: Math.max(
+            Math.abs(
+              marker.left +
+                marker.width * 0.15 -
+                (rect.left + rect.width * anchor.x),
+            ),
+            Math.abs(
+              marker.top +
+                marker.height * 0.9 -
+                (rect.top + rect.height * anchor.y),
+            ),
+          ),
+        });
+      }
+      return samples;
+    });
+    expect(samples.length).toBeGreaterThan(2);
+    expect(samples.some((sample) => sample.missing)).toBe(false);
+    expect(Math.max(...samples.map((sample) => sample.error))).toBeLessThan(1);
+  }
+});
+
+test("pins stay attached through repeated viewport narrowing and widening", async ({
+  page,
+}) => {
+  await page.goto("");
+  await place(
+    page,
+    page.locator('[data-anchor="operational-funnel"] h2'),
+    "Привязка при изменении ширины",
+  );
+  await closePanel(page);
+  for (const width of [1280, 900, 760, 430, 390, 900, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const result = await page.evaluate(async () => {
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const anchor = JSON.parse(
+        localStorage.getItem("vivi-review-comments-v2")!,
+      ).store.comments[0].anchor;
+      const target = document
+        .querySelector(`[data-anchor="${anchor.elementId}"]`)!
+        .getBoundingClientRect();
+      const pin = document.querySelector<HTMLElement>(".review-pin.saved");
+      if (!pin) return { present: false, error: Infinity };
+      const marker = pin.getBoundingClientRect();
+      return {
+        present: true,
+        error: Math.max(
+          Math.abs(
+            marker.left +
+              marker.width * 0.15 -
+              (target.left + target.width * anchor.x),
+          ),
+          Math.abs(
+            marker.top +
+              marker.height * 0.9 -
+              (target.top + target.height * anchor.y),
+          ),
+        ),
+      };
+    });
+    expect(result.present).toBe(true);
+    expect(result.error).toBeLessThan(1);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
 });
