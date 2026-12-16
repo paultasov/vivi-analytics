@@ -575,7 +575,9 @@ test("a comment in the profile menu reopens that menu and keeps its anchor", asy
 
 test("closing the comments panel keeps a draft on the same analytics tab", async ({ page }) => {
   await page.goto("");
-  const teamTab = page.getByRole("button", { name: "Команда", exact: true });
+  const teamTab = page
+    .getByRole("navigation", { name: "Разделы аналитики" })
+    .getByRole("button", { name: "Команда", exact: true });
   await teamTab.click();
   const before = await teamTab.boundingBox();
   await page.getByRole("button", { name: "Оставить комментарий", exact: true }).click();
