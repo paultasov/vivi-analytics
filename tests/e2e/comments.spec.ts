@@ -343,6 +343,8 @@ test("keyboard placement and submit work without activating the underlying contr
   await page.goto("");
   await page.locator("main").focus();
   await page.keyboard.press("c");
+  await expect(page.locator("html")).toHaveClass(/comment-placement/);
+  await expect(page.locator("main")).toBeFocused();
   await page.getByRole("combobox", { name: "Роль", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox")).toHaveCount(0);

@@ -128,6 +128,7 @@ export function Comments() {
   const blockedClick = useRef(0);
   const blockedClickTarget = useRef<EventTarget | null>(null);
   const navigationToken = useRef(0);
+  const placementFocus = useRef(0);
   const selected =
     store.comments.find((comment) => comment.id === selectedId) ?? null;
   const commentCount = store.comments.length;
@@ -145,12 +146,25 @@ export function Comments() {
     setPlacing(true);
     setLocationMessage("");
     setPanelOpen(false);
-    requestAnimationFrame(() =>
-      document
-        .querySelector<HTMLElement>("main")
-        ?.focus({ preventScroll: true }),
-    );
+    cancelAnimationFrame(placementFocus.current);
+    placementFocus.current = requestAnimationFrame(() => {
+      const main = document.querySelector<HTMLElement>("main");
+      const active = document.activeElement;
+      // Do not steal focus if the user already moved it (e.g. to a control or the panel).
+      if (
+        active &&
+        active !== document.body &&
+        !active.contains(main) &&
+        !toolbar.current?.contains(active)
+      )
+        return;
+      main?.focus({ preventScroll: true });
+    });
   }, [setSelectedId, setPlacing, setPanelOpen]);
+  useEffect(() => {
+    if (!placing) cancelAnimationFrame(placementFocus.current);
+  }, [placing]);
+  useEffect(() => () => cancelAnimationFrame(placementFocus.current), []);
   const locate = useCallback(
     async (anchor: CommentAnchor) => {
       const token = ++navigationToken.current;
