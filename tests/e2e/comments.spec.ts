@@ -766,26 +766,21 @@ test("pins follow every frame of sidebar expansion and collapse", async ({
     "Развернуть меню",
     "Свернуть меню",
   ]) {
-    await page.getByRole("button", { name: title, exact: true }).click();
-    const samples = await page.evaluate(async () => {
+    const tracker = await page.evaluateHandle(() => {
       const anchor = JSON.parse(
         localStorage.getItem("vivi-review-comments-v2")!,
       ).store.comments[0].anchor;
       const target = document.querySelector(
         `[data-anchor="${anchor.elementId}"]`,
       )!;
-      const samples: { missing: boolean; error: number }[] = [];
-      const started = performance.now();
-      while (performance.now() - started < 420) {
-        await new Promise(requestAnimationFrame);
+      const main = document.querySelector("main")!;
+      const sidebar = document.querySelector(".sidebar")!;
+      const read = () => {
         const pin = document.querySelector<HTMLElement>(".review-pin.saved");
-        if (!pin) {
-          samples.push({ missing: true, error: 0 });
-          continue;
-        }
+        if (!pin) return { missing: true, error: 0 };
         const marker = pin.getBoundingClientRect();
         const rect = target.getBoundingClientRect();
-        samples.push({
+        return {
           missing: false,
           error: Math.max(
             Math.abs(
@@ -799,13 +794,44 @@ test("pins follow every frame of sidebar expansion and collapse", async ({
                 (rect.top + rect.height * anchor.y),
             ),
           ),
-        });
-      }
-      return samples;
+        };
+      };
+      const samples = [read()];
+      const observer = new ResizeObserver(() => samples.push(read()));
+      observer.observe(main);
+      observer.observe(sidebar);
+      observer.observe(target);
+      const initialWidth = sidebar.getBoundingClientRect().width;
+      return {
+        finish() {
+          observer.disconnect();
+          samples.push(read());
+          return {
+            samples,
+            widthChange: Math.abs(
+              sidebar.getBoundingClientRect().width - initialWidth,
+            ),
+          };
+        },
+      };
     });
-    expect(samples.length).toBeGreaterThan(2);
-    expect(samples.some((sample) => sample.missing)).toBe(false);
-    expect(Math.max(...samples.map((sample) => sample.error))).toBeLessThan(1);
+    await page.getByRole("button", { name: title, exact: true }).click();
+    await page.evaluate(async () => {
+      await Promise.all(
+        document
+          .querySelector(".app-shell")!
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.finished.catch(() => undefined)),
+      );
+    });
+    const result = await tracker.evaluate((tracker) => tracker.finish());
+    await tracker.dispose();
+    expect(result.widthChange).toBeGreaterThan(30);
+    expect(result.samples.length).toBeGreaterThanOrEqual(2);
+    expect(result.samples.some((sample) => sample.missing)).toBe(false);
+    expect(
+      Math.max(...result.samples.map((sample) => sample.error)),
+    ).toBeLessThan(1);
   }
 });
 
