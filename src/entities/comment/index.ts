@@ -7,3 +7,4 @@ export {
   localCommentsKey,
   type LocalCommentData,
 } from "./local-storage";
+export { commentAnchorLabel } from "./label";

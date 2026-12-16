@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { ArrowLeft, LocateFixed, Pencil, Trash2 } from "lucide-react";
-import type { PrototypeComment } from "../../entities/comment";
+import {
+  commentAnchorLabel,
+  type PrototypeComment,
+} from "../../entities/comment";
 import { useComments } from "../../features/commenting";
 export const commentDate = (value: string) =>
   new Intl.DateTimeFormat("ru-RU", {
@@ -45,7 +48,7 @@ export function CommentView({
         <LocateFixed size={16} />
         <span>
           <b>{screenLabel(comment)}</b>
-          <span>{comment.anchor.label || "Место на макете"}</span>
+          <span>{commentAnchorLabel(comment.anchor) || "Место на макете"}</span>
         </span>
       </button>
       {locationMessage && (

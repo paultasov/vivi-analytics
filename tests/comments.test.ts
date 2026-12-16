@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   applyCommentCommand,
+  commentAnchorLabel,
   emptyCommentStore,
   exportComments,
   parseCommentFile,
@@ -219,3 +220,26 @@ describe("standalone comments and file transfer", () => {
     expect(saveLocalComments(data)).toContain("JSON");
   });
 });
+
+it.each([
+  ["filter:period", "Период12 месяцев", "Период · 12 месяцев"],
+  ["filter:from", "С даты01.12.2025", "С даты · 01.12.2025"],
+  ["filter:to", "По дату30.11.2026", "По дату · 30.11.2026"],
+  ["filter:clinic", "КлиникаВсе", "Клиника · Все"],
+  ["filter:city", "ГородМосква", "Город · Москва"],
+  ["filter:manager", "МенеджерВсе", "Менеджер · Все"],
+  [
+    "filter:direction",
+    "НаправлениеВсе направления",
+    "Направление · Все направления",
+  ],
+  ["filter:operation-type", "Тип операцииВсе типы", "Тип операции · Все типы"],
+  ["filter:city", "Город · Москва", "Город · Москва"],
+  ["filter:city", "Город", "Город"],
+  ["card:example", "Выручка за период", "Выручка за период"],
+])(
+  "разделяет название и значение привязки %s",
+  (elementId, label, expected) => {
+    expect(commentAnchorLabel({ elementId, label })).toBe(expected);
+  },
+);

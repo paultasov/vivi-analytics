@@ -25,6 +25,7 @@ import {
 } from "../../features/commenting";
 import {
   exportComments,
+  commentAnchorLabel,
   parseCommentFile,
   type CommentFile,
   type CommentAnchor,
@@ -39,14 +40,30 @@ type Pin = {
   x: number;
   y: number;
   number: number;
+  fixed: boolean;
   status: "saved" | "draft";
 };
 const isUI = (element: Element | null) =>
   !!element?.closest("[data-comment-ui]");
 const mobilePanel = () => window.matchMedia("(max-width: 1100px)").matches;
-function pointVisible(element: HTMLElement, x: number, y: number) {
-  if (x < 12 || x > innerWidth - 12 || y < 12 || y > innerHeight - 8)
-    return false;
+function fixedAnchor(element: HTMLElement) {
+  for (
+    let node: HTMLElement | null = element;
+    node;
+    node = node.parentElement
+  ) {
+    if (getComputedStyle(node).position === "fixed") return true;
+  }
+  return false;
+}
+function pointVisible(
+  element: HTMLElement,
+  x: number,
+  y: number,
+  fixed: boolean,
+) {
+  if (x < 12 || x > innerWidth - 12) return false;
+  if (fixed && (y < 12 || y > innerHeight - 8)) return false;
   for (
     let parent = element.parentElement;
     parent && parent !== document.body;
@@ -94,6 +111,8 @@ export function Comments() {
   }, []);
   const [query, setQuery] = useState("");
   const [pins, setPins] = useState<Pin[]>([]);
+  const pinElements = useRef(new Map<string, HTMLButtonElement>());
+  const [pinsVisible, setPinsVisible] = useState(false);
   const [hover, setHover] = useState<{
     x: number;
     y: number;
@@ -104,10 +123,12 @@ export function Comments() {
   const [navigating, setNavigating] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const toolbar = useRef<HTMLButtonElement>(null);
+  const focusAfterSave = useRef(false);
   const compose = useRef<HTMLTextAreaElement>(null);
   const blockedClick = useRef(0);
   const blockedClickTarget = useRef<EventTarget | null>(null);
   const navigationToken = useRef(0);
+  const placementFocus = useRef(0);
   const selected =
     store.comments.find((comment) => comment.id === selectedId) ?? null;
   const commentCount = store.comments.length;
@@ -121,15 +142,29 @@ export function Comments() {
   const [transferError, setTransferError] = useState("");
   const begin = useCallback(() => {
     setSelectedId(null);
+    setPinsVisible(true);
     setPlacing(true);
     setLocationMessage("");
     setPanelOpen(false);
-    requestAnimationFrame(() =>
-      document
-        .querySelector<HTMLElement>("main")
-        ?.focus({ preventScroll: true }),
-    );
+    cancelAnimationFrame(placementFocus.current);
+    placementFocus.current = requestAnimationFrame(() => {
+      const main = document.querySelector<HTMLElement>("main");
+      const active = document.activeElement;
+      // Do not steal focus if the user already moved it (e.g. to a control or the panel).
+      if (
+        active &&
+        active !== document.body &&
+        !active.contains(main) &&
+        !toolbar.current?.contains(active)
+      )
+        return;
+      main?.focus({ preventScroll: true });
+    });
   }, [setSelectedId, setPlacing, setPanelOpen]);
+  useEffect(() => {
+    if (!placing) cancelAnimationFrame(placementFocus.current);
+  }, [placing]);
+  useEffect(() => () => cancelAnimationFrame(placementFocus.current), []);
   const locate = useCallback(
     async (anchor: CommentAnchor) => {
       const token = ++navigationToken.current;
@@ -177,6 +212,7 @@ export function Comments() {
   );
   const openComment = useCallback(
     (comment: PrototypeComment) => {
+      setPinsVisible(true);
       setSelectedId(comment.id);
       setPanelOpen(true);
       setPlacing(false);
@@ -195,6 +231,12 @@ export function Comments() {
       );
     };
   }, [panelOpen, placing]);
+  useEffect(() => {
+    if (!panelOpen && focusAfterSave.current) {
+      focusAfterSave.current = false;
+      toolbar.current?.focus({ preventScroll: true });
+    }
+  }, [panelOpen]);
   useLayoutEffect(() => {
     if (panelOpen && !panel.current?.contains(document.activeElement))
       panel.current?.focus({ preventScroll: true });
@@ -375,12 +417,24 @@ export function Comments() {
   }, [placing, snapshot, setDraft, setSelectedId, setPlacing, setPanelOpen]);
   useEffect(() => {
     if (!placing) setHover(null);
-    if (!panelOpen && !placing && !selectedId && !draft) {
+    if (!pinsVisible && !placing) {
       setPins([]);
       return;
     }
     let frame = 0;
+    let motionFrame = 0;
+    const observed = new Set<Element>();
+    const observe = (element: Element) => {
+      if (observed.has(element)) return;
+      observed.add(element);
+      sizes.observe(element);
+    };
     const measure = () => {
+      for (const element of observed) {
+        if (element.isConnected) continue;
+        sizes.unobserve(element);
+        observed.delete(element);
+      }
       const context = snapshot();
       const next: Pin[] = [];
       const collect = (
@@ -393,17 +447,44 @@ export function Comments() {
           return;
         const element = findCommentElement(anchor);
         if (!element) return;
+        observe(element);
         const rect = element.getBoundingClientRect();
         const x = rect.left + rect.width * anchor.x,
           y = rect.top + rect.height * anchor.y;
-        if (pointVisible(element, x, y))
-          next.push({ id, x, y, number, status });
+        const fixed = fixedAnchor(element);
+        if (pointVisible(element, x, y, fixed))
+          next.push({
+            id,
+            x: x + (fixed ? 0 : window.scrollX),
+            y: y + (fixed ? 0 : window.scrollY),
+            fixed,
+            number,
+            status,
+          });
       };
       for (const comment of store.comments)
         collect(comment.anchor, comment.id, comment.number, "saved");
       if (draft && !selectedId) collect(draft.anchor, "draft", 0, "draft");
+      for (const pin of next) {
+        const node = pinElements.current.get(`${pin.status}:${pin.id}`);
+        if (!node) continue;
+        node.style.left = `${pin.x}px`;
+        node.style.top = `${pin.y}px`;
+        node.style.position = pin.fixed ? "fixed" : "absolute";
+      }
       setPins((current) =>
-        JSON.stringify(current) === JSON.stringify(next) ? current : next,
+        current.length === next.length &&
+        current.every((pin, index) => {
+          const item = next[index];
+          return (
+            pin.id === item.id &&
+            pin.status === item.status &&
+            pin.number === item.number &&
+            pin.fixed === item.fixed
+          );
+        })
+          ? current
+          : next,
       );
     };
     const schedule = () => {
@@ -412,33 +493,58 @@ export function Comments() {
     };
     const shell = document.querySelector(".app-shell");
     const mutations = new MutationObserver(schedule),
-      sizes = new ResizeObserver(schedule);
+      sizes = new ResizeObserver(measure);
+    const followMotion = () => {
+      measure();
+      motionFrame = shell
+        ?.getAnimations({ subtree: true })
+        .some((animation) => animation.playState === "running")
+        ? requestAnimationFrame(followMotion)
+        : 0;
+    };
+    const startMotion = () => {
+      if (!motionFrame) motionFrame = requestAnimationFrame(followMotion);
+    };
     if (shell) {
       mutations.observe(shell, {
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: ["hidden", "style", "data-state"],
+        attributeFilter: ["hidden", "style", "data-state", "class"],
       });
-      sizes.observe(shell);
+      observe(shell);
+      shell.querySelectorAll("main, .sidebar").forEach(observe);
+      shell.addEventListener("transitionrun", startMotion);
+      shell.addEventListener("animationstart", startMotion);
     }
     window.addEventListener("scroll", schedule, true);
     window.addEventListener("resize", schedule);
     schedule();
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(motionFrame);
+      shell?.removeEventListener("transitionrun", startMotion);
+      shell?.removeEventListener("animationstart", startMotion);
       mutations.disconnect();
       sizes.disconnect();
       window.removeEventListener("scroll", schedule, true);
       window.removeEventListener("resize", schedule);
     };
-  }, [store.comments, draft, panelOpen, placing, selectedId, snapshot]);
+  }, [
+    store.comments,
+    draft,
+    panelOpen,
+    placing,
+    selectedId,
+    snapshot,
+    pinsVisible,
+  ]);
   const normalized = query.trim().toLocaleLowerCase("ru-RU");
   const comments = store.comments
     .filter(
       (comment) =>
         !normalized ||
-        `${comment.number} ${comment.anchor.label} ${comment.text}`
+        `${comment.number} ${commentAnchorLabel(comment.anchor)} ${comment.text}`
           .toLocaleLowerCase("ru-RU")
           .includes(normalized),
     )
@@ -511,6 +617,11 @@ export function Comments() {
         {pins.map((pin) => (
           <button
             key={`${pin.status}:${pin.id}`}
+            ref={(node) => {
+              const key = `${pin.status}:${pin.id}`;
+              if (node) pinElements.current.set(key, node);
+              else pinElements.current.delete(key);
+            }}
             className={`review-pin ${pin.status}${selectedId === pin.id ? " selected" : ""}`}
             aria-label={
               pin.status === "draft"
@@ -522,7 +633,11 @@ export function Comments() {
                 ? "Новый комментарий"
                 : `Комментарий #${pin.number}`
             }
-            style={{ left: pin.x, top: pin.y }}
+            style={{
+              left: pin.x,
+              top: pin.y,
+              position: pin.fixed ? "fixed" : "absolute",
+            }}
             onClick={() =>
               pin.status === "draft"
                 ? setPanelOpen(true)
@@ -553,7 +668,18 @@ export function Comments() {
         >
           <MessageSquare size={18} />
           <span>Комментарии</span>
-          {commentCount > 0 && <b>{commentCount}</b>}
+        </button>
+        <button
+          className={`review-count ${pinsVisible ? "active" : ""}`}
+          aria-label="Показать метки комментариев"
+          aria-pressed={pinsVisible}
+          onClick={() => {
+            setPinsVisible(!pinsVisible);
+            setPlacing(false);
+            setPanelOpen(false);
+          }}
+        >
+          <b>{commentCount}</b>
         </button>
         <span className="review-toolbar-divider" />
         <button
@@ -741,7 +867,7 @@ export function Comments() {
                 }}
               >
                 <LocateFixed size={16} />
-                <span>{draft.anchor.label}</span>
+                <span>{commentAnchorLabel(draft.anchor)}</span>
               </button>
               {locationMessage && (
                 <p className="review-location-message" role="status">
@@ -762,7 +888,10 @@ export function Comments() {
                     at: new Date().toISOString(),
                   });
                   setDraft(null);
-                  setSelectedId(id);
+                  setSelectedId(null);
+                  setPinsVisible(true);
+                  focusAfterSave.current = true;
+                  setPanelOpen(false);
                   setQuery("");
                 }}
               >
@@ -836,7 +965,8 @@ export function Comments() {
                       </div>
                       <p>{comment.text}</p>
                       <span className="review-row-location">
-                        {screenLabel(comment)} · {comment.anchor.label}
+                        {screenLabel(comment)} ·{" "}
+                        {commentAnchorLabel(comment.anchor)}
                       </span>
                     </button>
                   ))}

@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   applyCommentCommand,
+  commentAnchorLabel,
   replaceComments,
   type PrototypeComment,
   emptyCommentStore,
@@ -210,6 +211,19 @@ export function useCommentScreen(
     [registration],
   );
 }
+function anchorText(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent?.trim() ?? "";
+  if (!(node instanceof HTMLElement)) return "";
+  if (node.matches("[hidden], [aria-hidden='true'], .sr-only, script, style"))
+    return "";
+  if (!node.getClientRects().length) return "";
+  if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement)
+    return node.value;
+  if (node instanceof HTMLSelectElement)
+    return node.selectedOptions[0]?.textContent?.trim() ?? "";
+  return [...node.childNodes].map(anchorText).filter(Boolean).join(" ");
+}
+
 export function createCommentAnchor(
   element: Element,
   x: number,
@@ -227,16 +241,18 @@ export function createCommentAnchor(
   const label =
     target.dataset.commentLabel ??
     target.getAttribute("aria-label") ??
-    target.querySelector("h2,h3")?.textContent ??
-    target.textContent ??
-    "Макет";
+    (target.querySelector("h2,h3")
+      ? anchorText(target.querySelector("h2,h3")!)
+      : undefined) ??
+    ([...target.childNodes].map(anchorText).filter(Boolean).join(" · ") ||
+      "Макет");
   return {
     projectId: "vivi-analytics",
     versionId: "phase-2",
     screenId: context.screenId,
     elementId,
     containerId: container?.dataset.anchor ?? null,
-    label: label.replace(/\s+/g, " ").trim().slice(0, 100),
+    label: commentAnchorLabel({ elementId, label }).slice(0, 100),
     x: Math.max(0, Math.min(1, (x - rect.left) / rect.width)),
     y: Math.max(0, Math.min(1, (y - rect.top) / rect.height)),
     context,
@@ -280,7 +296,12 @@ export function sameCommentView(
       return true;
     const now = current.scopes[key];
     return (
-      !!now && Object.entries(value).every(([name, text]) => now[name] === text)
+      !!now &&
+      Object.entries(value).every(
+        ([name, text]) =>
+          (key === "app-shell:sidebar" && name === "collapsed") ||
+          now[name] === text,
+      )
     );
   });
 }
