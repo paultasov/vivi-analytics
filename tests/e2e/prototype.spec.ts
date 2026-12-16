@@ -349,7 +349,7 @@ test("operation chart uses current categories and actual filtered counts", async
     await expect(card.getByText(op.name, { exact: true })).toBeVisible();
 });
 
-test("sidebar moves smoothly without changing icon or row geometry", async ({
+test("sidebar follows kit dimensions and moves smoothly between Mini and Full", async ({
   page,
 }, info) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -372,7 +372,7 @@ test("sidebar moves smoothly without changing icon or row geometry", async ({
     );
   expect(
     before.every(
-      (r) => r.height === 44 && r.iconWidth === 20 && r.iconHeight === 20,
+      (r) => r.height === 80 && r.iconWidth === 32 && r.iconHeight === 32,
     ),
   ).toBe(true);
   const motion = await page.evaluate(async () => {
@@ -400,8 +400,8 @@ test("sidebar moves smoothly without changing icon or row geometry", async ({
     };
   });
   expect(motion.property).toBe("width");
-  expect(motion.duration).toBe("0.22s");
-  expect(motion.width).toBe(224);
+  expect(motion.duration).toBe("0.3s");
+  expect(motion.width).toBe(120);
   expect(motion.scrollbar).toBe(false);
   const after = await page
     .locator("#main-navigation button")
@@ -419,7 +419,13 @@ test("sidebar moves smoothly without changing icon or row geometry", async ({
         };
       }),
     );
-  expect(after).toEqual(before);
+  expect(after).toEqual(
+    before.map((row) => ({
+      ...row,
+      iconX: row.iconX + 20,
+      iconY: row.iconY - 10,
+    })),
+  );
   if (info.project.name === "mobile")
     await page
       .getByRole("button", { name: "Закрыть меню", exact: true })
@@ -442,7 +448,7 @@ test("sidebar moves smoothly without changing icon or row geometry", async ({
       width: el.getBoundingClientRect().width,
       duration: getComputedStyle(el).transitionDuration,
     })),
-  ).toEqual({ width: 224, duration: "0s" });
+  ).toEqual({ width: 120, duration: "0s" });
 });
 
 test("inputs have one focus contour and neutral chart fills", async ({
@@ -687,4 +693,76 @@ test("lead to operation conversion explains the cohort and respects filters", as
   await expect(conversion.locator(".conversion-basis")).toHaveText(
     "За выбранный период лидов нет",
   );
+});
+
+test("profile uses kit assets and its menu stays accessible at narrow and short sizes", async ({
+  page,
+}) => {
+  await page.goto("");
+  const profile = page.getByRole("button", { name: "Профиль", exact: true });
+  expect(
+    await page
+      .locator(".sidebar")
+      .evaluate((el) => el.getBoundingClientRect().width),
+  ).toBe(80);
+  expect(
+    await profile.locator("img").evaluate((el) => ({
+      width: el.getBoundingClientRect().width,
+      height: el.getBoundingClientRect().height,
+      loaded: (el as HTMLImageElement).naturalWidth > 0,
+    })),
+  ).toEqual({ width: 40, height: 40, loaded: true });
+  await profile.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("dialog", { name: "Меню профиля" });
+  await expect(menu).toBeVisible();
+  for (const name of ["Уведомления", "Настройки", "Выйти"])
+    await expect(
+      menu.getByRole("button", { name, exact: true }),
+    ).toBeDisabled();
+  expect(
+    await menu.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        inside:
+          r.left >= 0 &&
+          r.right <= innerWidth &&
+          r.top >= 0 &&
+          r.bottom <= innerHeight,
+        radius: getComputedStyle(el).borderRadius,
+      };
+    }),
+  ).toEqual({ inside: true, radius: "32px" });
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(profile).toBeFocused();
+  await page
+    .getByRole("button", { name: "Развернуть меню", exact: true })
+    .click();
+  await profile.click();
+  await expect(menu).toBeVisible();
+  await page.mouse.click(page.viewportSize()!.width - 12, 12);
+  await expect(menu).toHaveCount(0);
+  await page.setViewportSize({
+    width: page.viewportSize()!.width,
+    height: 540,
+  });
+  await expect(profile).toBeInViewport();
+  await page
+    .locator('#main-navigation button[aria-current="page"]')
+    .scrollIntoViewIfNeeded();
+  await expect(profile).toBeInViewport();
+  await profile.click();
+  await expect(menu).toBeVisible();
+  expect(
+    await menu.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        r.left >= 0 &&
+        r.right <= innerWidth &&
+        r.top >= 0 &&
+        r.bottom <= innerHeight
+      );
+    }),
+  ).toBe(true);
 });

@@ -540,3 +540,35 @@ test("invalid JSON files do not alter existing comments", async ({ page }) => {
     "Сохранённый комментарий",
   );
 });
+
+test("a comment in the profile menu reopens that menu and keeps its anchor", async ({
+  page,
+}) => {
+  await page.goto("");
+  const profile = page.getByRole("button", { name: "Профиль", exact: true });
+  await profile.click();
+  const menu = page.getByRole("dialog", { name: "Меню профиля" });
+  await place(
+    page,
+    menu.locator(".profile-menu-divider"),
+    "Проверить меню профиля",
+  );
+  await closePanel(page);
+  await profile.click();
+  await expect(menu).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Комментарии к макету", exact: true })
+    .click();
+  await panel(page)
+    .getByRole("button", { name: "К списку", exact: true })
+    .click();
+  await panel(page).locator(".review-comment-row").click();
+  await expect(menu).toBeVisible();
+  await expect(panel(page).locator(".review-location-message")).toContainText(
+    "Место",
+  );
+  await closePanel(page);
+  await expect(
+    page.getByRole("button", { name: "Открыть комментарий 1", exact: true }),
+  ).toBeVisible();
+});

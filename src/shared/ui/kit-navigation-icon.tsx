@@ -14,8 +14,8 @@ export function KitNavigationIcon({ name }: { name: KitNavigationName }) {
     <img
       className="kit-navigation-icon"
       src={icons[name]}
-      width="20"
-      height="20"
+      width="32"
+      height="32"
       alt=""
       aria-hidden="true"
     />

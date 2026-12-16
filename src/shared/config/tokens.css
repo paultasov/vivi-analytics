@@ -1,7 +1,7 @@
 @import "./ui-kit.generated.css";
 
 /* Runtime theme from Colors 26:1339 / Light and Typography 40:3137 / desktop.
-   Primary button 52:203; sidebar adapted to 72/224px with stable 20px icons. */
+   Primary button 52:203; sidebar Mini/Full 80/120px with 32px menu icons. */
 :root {
   --bg: var(--kit-26-1339-background-main);
   --card: var(--kit-26-1339-background-overlay);

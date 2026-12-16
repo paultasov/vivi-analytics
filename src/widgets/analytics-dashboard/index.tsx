@@ -954,7 +954,7 @@ function Marketing(p: Props & GroupProps) {
         id="marketing-channels"
         action={
           <button
-            className={referrals ? "filter-selected" : ""}
+            className="secondary"
             aria-pressed={referrals}
             onClick={() => setSource(referrals ? "" : "Рекомендации")}
           >
@@ -1001,10 +1001,11 @@ function Marketing(p: Props & GroupProps) {
               return [
                 <b>{c}</b>,
                 n[0],
-                change(n[0], b.length).replace(
-                  "к предыдущему периоду",
-                  `к ${comparisonLabel(p.filters)}`,
-                ),
+                <span style={{ whiteSpace: "nowrap" }}>
+                  {b.length
+                    ? change(n[0], b.length).replace(" к предыдущему периоду", "")
+                    : <abbr title="Нет базы для сравнения">—</abbr>}
+                </span>,
                 n[1],
                 n[2],
                 <span className="value-with-info">

@@ -22,6 +22,31 @@ button {
 button:not(:disabled):not(.primary):not(.select-trigger):hover {
   border-color: var(--line);
 }
+/* Secondary button variants 54:349, 54:359, 54:361, 54:363. */
+button.secondary {
+  min-height: 48px;
+  padding: 11px 23px;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  background: transparent;
+  border: 1px solid var(--line);
+}
+button.secondary:not(:disabled):not(.primary):not(.select-trigger):hover {
+  border-color: var(--ink);
+  background: transparent;
+}
+button.secondary:not(:disabled):not(.primary):not(.select-trigger):active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--kit-26-1339-neutral-content);
+}
+button.secondary[aria-pressed="true"] {
+  border-color: var(--ink);
+}
+button.secondary:disabled {
+  border-color: rgb(18 14 11 / 20%);
+}
 .primary {
   min-height: 48px;
   padding: 12px 24px;
@@ -42,7 +67,7 @@ button:not(:disabled):not(.primary):not(.select-trigger):hover {
   background: var(--ink);
   border: 0;
 }
-input:not([type="checkbox"]),
+input:not([type="checkbox"]):not([type="range"]),
 select,
 textarea {
   background: transparent;
@@ -52,12 +77,12 @@ textarea {
   line-height: 20px;
   font-size: 14px;
 }
-input:not([type="checkbox"]):hover,
+input:not([type="checkbox"]):not([type="range"]):hover,
 select:hover,
 textarea:hover {
   border-color: var(--ink);
 }
-input:not([type="checkbox"]):focus,
+input:not([type="checkbox"]):not([type="range"]):focus,
 select:focus,
 textarea:focus {
   border-color: var(--ink);
@@ -458,6 +483,11 @@ button.info-trigger:hover {
     height: 40px;
     border-radius: 12px;
   }
+  .header-meta {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
   .header-meta > label {
     font-size: 11px;
   }
@@ -600,7 +630,7 @@ button.info-trigger:hover {
   }
 }
 
-input:not([type="checkbox"]),
+input:not([type="checkbox"]):not([type="range"]),
 select,
 textarea {
   transition:
@@ -610,10 +640,6 @@ textarea {
 input[type="checkbox"]:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
-}
-.filter-selected {
-  background: var(--soft);
-  border-color: var(--ink);
 }
 .conversion-basis {
   display: block;

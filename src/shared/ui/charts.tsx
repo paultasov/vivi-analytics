@@ -580,39 +580,39 @@ export function Chart({
                   }}
                 />
               </div>
+              <div className="chart-range-dates">
+                <span>С {date(labels[start])}</span>
+                <span>По {date(labels[end])}</span>
+              </div>
               <div className="chart-range-fields">
-                <label>
-                  С {date(labels[start])}
-                  <input
-                    type="range"
-                    aria-label="Начало видимого интервала"
-                    min="0"
-                    max={labels.length - 2}
-                    value={start}
-                    onChange={(event) =>
-                      setRange(
-                        Math.min(Number(event.target.value), end - 1),
-                        end,
-                      )
-                    }
-                  />
-                </label>
-                <label>
-                  По {date(labels[end])}
-                  <input
-                    type="range"
-                    aria-label="Конец видимого интервала"
-                    min="1"
-                    max={labels.length - 1}
-                    value={end}
-                    onChange={(event) =>
-                      setRange(
-                        start,
-                        Math.max(Number(event.target.value), start + 1),
-                      )
-                    }
-                  />
-                </label>
+                <div className="chart-range-track" aria-hidden="true">
+                  <span style={{
+                    left: `${(start / (labels.length - 1)) * 100}%`,
+                    right: `${(1 - end / (labels.length - 1)) * 100}%`,
+                  }} />
+                </div>
+                <input
+                  type="range"
+                  aria-label="Начало видимого интервала"
+                  aria-valuetext={date(labels[start])}
+                  min={0}
+                  max={labels.length - 1}
+                  value={start}
+                  onChange={(event) =>
+                    setRange(Math.min(Number(event.target.value), end - 1), end)
+                  }
+                />
+                <input
+                  type="range"
+                  aria-label="Конец видимого интервала"
+                  aria-valuetext={date(labels[end])}
+                  min={0}
+                  max={labels.length - 1}
+                  value={end}
+                  onChange={(event) =>
+                    setRange(start, Math.max(Number(event.target.value), start + 1))
+                  }
+                />
               </div>
               <div className="navigator-pan">
                 <button
