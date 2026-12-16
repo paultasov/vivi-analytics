@@ -741,7 +741,12 @@ test("profile uses kit assets and its menu stays accessible at narrow and short 
     .click();
   await profile.click();
   await expect(menu).toBeVisible();
-  await page.mouse.click(page.viewportSize()!.width - 12, 12);
+  const outside = page.getByRole("button", { name: "Закрыть меню", exact: true });
+  if (await outside.isVisible()) {
+    await outside.click({ position: { x: 8, y: 8 } });
+  } else {
+    await page.getByRole("button", { name: "Операционная", exact: true }).click();
+  }
   await expect(menu).toHaveCount(0);
   await page.setViewportSize({
     width: page.viewportSize()!.width,

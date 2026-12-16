@@ -11,6 +11,7 @@ test-results/
 
 # Local documentation and project context
 *.md
+!/README.md
 *.mdx
 *.rst
 *.txt

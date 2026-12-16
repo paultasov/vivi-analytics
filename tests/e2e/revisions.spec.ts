@@ -236,8 +236,9 @@ test("financial access returns to team, corrections show units and comparison sh
       exact: true,
     })
     .check();
-  await chart.locator("svg.chart").focus();
-  await chart.locator("svg.chart").press("Home");
+  const plot = chart.locator("svg.chart");
+  await plot.scrollIntoViewIfNeeded();
+  await plot.press("Home");
   await expect(page.locator(".chart-tooltip")).toContainText(
     "Сравнение: 01.12.2024–31.12.2024",
   );

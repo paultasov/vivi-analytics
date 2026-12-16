@@ -234,11 +234,14 @@ export function Chart({
     index: number;
     x: number;
     y: number;
+    fromKeyboard: boolean;
   } | null>(null);
   const tooltipId = useId();
   useEffect(() => setActive(null), [key, view]);
   useEffect(() => {
-    const clear = () => setActive(null);
+    const clear = () => {
+      setActive((current) => current?.fromKeyboard ? current : null);
+    };
     const outside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setActive(null);
     };
@@ -292,6 +295,7 @@ export function Chart({
       index: Math.max(start, Math.min(end, index)),
       x: clientX ?? rect.left + x(index - start),
       y: clientY ?? rect.top + 45,
+      fromKeyboard: clientX === undefined,
     });
   };
   const handlePointer = (event: ReactPointerEvent<SVGSVGElement>) => {
@@ -361,7 +365,9 @@ export function Chart({
             onPointerMove={handlePointer}
             onPointerDown={handlePointer}
             onPointerLeave={(event) => {
-              if (event.pointerType !== "touch") setActive(null);
+              if (event.pointerType !== "touch") {
+                setActive((current) => current?.fromKeyboard ? current : null);
+              }
             }}
             onFocus={(event) => {
               if (event.currentTarget.matches(":focus-visible")) show(start);
