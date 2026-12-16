@@ -288,6 +288,8 @@ export function AnalyticsPage() {
                   .map(([id, title]) => (
                     <button
                       key={id}
+                      data-comment-anchor={`analytics-tab:${id}`}
+                      data-comment-label={title}
                       className={tab === id ? "active" : ""}
                       aria-current={tab === id ? "page" : undefined}
                       onClick={() => changeTab(id)}

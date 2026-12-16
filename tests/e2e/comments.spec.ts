@@ -572,3 +572,24 @@ test("a comment in the profile menu reopens that menu and keeps its anchor", asy
     page.getByRole("button", { name: "Открыть комментарий 1", exact: true }),
   ).toBeVisible();
 });
+
+test("closing the comments panel keeps a draft on the same analytics tab", async ({ page }) => {
+  await page.goto("");
+  const teamTab = page.getByRole("button", { name: "Команда", exact: true });
+  await teamTab.click();
+  const before = await teamTab.boundingBox();
+  await page.getByRole("button", { name: "Оставить комментарий", exact: true }).click();
+  await teamTab.click();
+  await expect(panel(page)).toBeVisible();
+  expect(await teamTab.boundingBox()).toEqual(before);
+  const pin = page.getByRole("button", { name: "Место нового комментария", exact: true });
+  const coordinates = () => pin.evaluate((element) => {
+    const { left, top } = (element as HTMLElement).style;
+    return { left, top };
+  });
+  const opened = await coordinates();
+  await closePanel(page);
+  await expect(pin).toBeVisible();
+  expect(await coordinates()).toEqual(opened);
+  expect(await teamTab.boundingBox()).toEqual(before);
+});

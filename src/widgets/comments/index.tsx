@@ -123,7 +123,7 @@ export function Comments() {
     setSelectedId(null);
     setPlacing(true);
     setLocationMessage("");
-    setPanelOpen(!mobilePanel());
+    setPanelOpen(false);
     requestAnimationFrame(() =>
       document
         .querySelector<HTMLElement>("main")

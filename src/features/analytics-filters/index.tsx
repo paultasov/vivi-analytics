@@ -104,7 +104,7 @@ export function AnalyticsFilters({
             ]}
           />
         </label>
-        <label>
+        <label data-comment-anchor="filter:from">
           С даты
           <DateInput
             label="С даты"
@@ -112,7 +112,7 @@ export function AnalyticsFilters({
             onChange={(next) => set("from", next)}
           />
         </label>
-        <label>
+        <label data-comment-anchor="filter:to">
           По дату
           <DateInput
             label="По дату"
